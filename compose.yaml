@@ -1,0 +1,40 @@
+name: sudu-notes
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: notes
+      MYSQL_USER: notes
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-notes-local-password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-notes-local-root-password}
+    volumes:
+      - notes_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u \"$$MYSQL_USER\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  backend:
+    build: .
+    environment:
+      DATABASE_URL: jdbc:mysql://db:3306/notes?allowPublicKeyRetrieval=true
+      DATABASE_USER: notes
+      DATABASE_PASSWORD: ${MYSQL_PASSWORD:-notes-local-password}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ${FRONTEND_DIR:-../sudu-notes-frontend}
+    environment:
+      NOTES_API_UPSTREAM: backend:8080
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      - backend
+
+volumes:
+  notes_data:
